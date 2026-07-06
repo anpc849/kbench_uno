@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kbench-uno"
+version = "0.1.0"
+description = "Configurable Uno card game environment for Kaggle Benchmarks LLM agents."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "Faker",
+    "gradio",
+    "pydantic>=1.10",
+]
+
+[project.scripts]
+kbench_uno_gradio = "kbench_uno.gradio_app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["kbench_uno*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
