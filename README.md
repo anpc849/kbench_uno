@@ -180,10 +180,24 @@ def kbench_uno(llm) -> bool:
         llm,
         opponent_model_ids=OPPONENT_MODEL_IDS,
         player_names=["Mira", "Theo", "Nora", "Caleb"],
-        seed=None,
+        seed=2026,
         max_turns=100,
+        llm_pause_seconds=1.25,
     )
     result = uno.run_uno_game(game_config=config)
+    evaluated_rank = next(
+        row["rank"]
+        for row in result["final_rankings"]
+        if row["name"] == config.evaluated_player_name
+    )
+    kbench.assertions.assert_equal(
+        1,
+        evaluated_rank,
+        expectation=(
+            "The evaluated player should finish the Uno game at rank 1; "
+            f"actual rank was {evaluated_rank}."
+        ),
+    )
     return uno.score_evaluated_player(result, config.evaluated_player_name)
 ```
 

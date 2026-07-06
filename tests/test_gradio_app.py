@@ -46,13 +46,15 @@ def test_model_choices_and_config_round_trip():
     config = make_game_config(SimpleNamespace(llms={}), state)
     assert config.seed is None
     assert config.player_configs[1]["custom_prompt"] == "short"
+    assert config.llm_pause_seconds == 1.0
     payload = export_config_payload(state)
+    assert payload["settings"]["llm_call_delay"] == 1.0
     assert game_config_from_export(payload, SimpleNamespace(llms={})).max_turns == state["max_turns"]
     assert "run_uno_game(game_config)" in export_config_code(state)
 
 
 def test_collect_state_rejects_invalid_values():
-    values = [2, 0, 20, 7]
+    values = [2, 0, 20, 7, 0.5]
     values += [
         "Ada", RANDOM_MODEL_ID, "",
         "Lin", RANDOM_MODEL_ID, "",
@@ -60,6 +62,7 @@ def test_collect_state_rejects_invalid_values():
     values += ["Unused", RANDOM_MODEL_ID, ""] * 8
     state = collect_state(*values)
     validate_state(state)
+    assert state["llm_call_delay"] == 0.5
     state["players"][1]["name"] = "Ada"
     with pytest.raises(ValueError, match="distinct"):
         validate_state(state)

@@ -198,6 +198,7 @@ def default_state(choices: list[str]) -> dict[str, Any]:
         "evaluated_index": 0,
         "max_turns": 100,
         "num_cards_per_player": 7,
+        "llm_call_delay": 1.0,
         "players": [
             {"name": names[index], "model": model, "custom_prompt": ""}
             for index in range(MAX_PLAYERS)
@@ -211,9 +212,10 @@ def collect_state(*values) -> dict[str, Any]:
         "evaluated_index": int(values[1]),
         "max_turns": int(values[2]),
         "num_cards_per_player": int(values[3]),
+        "llm_call_delay": float(values[4] or 0),
         "players": [],
     }
-    cursor = 4
+    cursor = 5
     for _ in range(MAX_PLAYERS):
         state["players"].append(
             {
@@ -236,6 +238,8 @@ def validate_state(state: dict[str, Any]) -> None:
         raise ValueError("max_turns must be at least 1.")
     if int(state["num_cards_per_player"]) < 1:
         raise ValueError("num_cards_per_player must be at least 1.")
+    if float(state.get("llm_call_delay", 0)) < 0:
+        raise ValueError("LLM call delay must be zero or greater.")
     names = [player["name"] for player in state["players"]]
     if any(not name for name in names):
         raise ValueError("Every active player needs a name.")
@@ -273,6 +277,7 @@ def make_game_config(kbench, state: dict[str, Any]) -> GameConfig:
         seed=None,
         max_turns=int(state["max_turns"]),
         num_cards_per_player=int(state["num_cards_per_player"]),
+        llm_pause_seconds=float(state.get("llm_call_delay", 0) or 0),
         evaluated_player_name=state["players"][int(state["evaluated_index"])]["name"],
     )
 
@@ -282,7 +287,13 @@ def export_config_payload(state: dict[str, Any]) -> dict[str, Any]:
     return {
         "settings": {
             key: state[key]
-            for key in ("player_count", "evaluated_index", "max_turns", "num_cards_per_player")
+            for key in (
+                "player_count",
+                "evaluated_index",
+                "max_turns",
+                "num_cards_per_player",
+                "llm_call_delay",
+            )
         },
         "players": [dict(player) for player in state["players"]],
     }
@@ -697,6 +708,11 @@ def build_app():
                 evaluated_index = gr.Number(value=0, precision=0, label="Evaluated seat")
                 max_turns = gr.Number(value=100, precision=0, label="Max turns")
                 num_cards = gr.Number(value=7, precision=0, label="Cards per player")
+                llm_call_delay = gr.Number(
+                    value=initial["llm_call_delay"],
+                    precision=1,
+                    label="LLM call delay (seconds)",
+                )
                 randomize_btn = gr.Button("Randomize Names")
             player_rows = []
             name_inputs = []
@@ -726,7 +742,7 @@ def build_app():
             public_log = gr.Dataframe(headers=["Turn", "Type", "Actor", "Summary"], label="Public Log")
             result_json = gr.JSON(label="Result JSON")
 
-        collect_inputs = [player_count, evaluated_index, max_turns, num_cards]
+        collect_inputs = [player_count, evaluated_index, max_turns, num_cards, llm_call_delay]
         for index in range(MAX_PLAYERS):
             collect_inputs.extend([name_inputs[index], model_inputs[index], prompt_inputs[index]])
 
